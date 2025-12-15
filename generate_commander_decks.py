@@ -41,10 +41,10 @@ SCRY_HEADERS = {
     "Accept": "application/json",
 }
 
-MAX_PAGES = 400              # 400 * 25 = 10,000 newest decks
-SLEEP_BETWEEN_DECK_PAGES = 0.3
-SLEEP_BETWEEN_DETAIL_CALLS = 0.25
-DECKS_PER_COMMANDER = 5
+MAX_PAGES = 30              # 400 * 25 = 10,000 newest decks
+SLEEP_BETWEEN_DECK_PAGES = 2
+SLEEP_BETWEEN_DETAIL_CALLS = 2
+DECKS_PER_COMMANDER = 2
 
 
 # ---------- JSON load/save ----------
@@ -78,6 +78,17 @@ def mox_get(endpoint: str, params=None, delay: float = 0.0) -> Dict[str, Any]:
         time.sleep(delay)
     url = f"{MOX_BASE}{endpoint}"
     resp = requests.get(url, headers=MOX_HEADERS, params=params, timeout=20)
+
+    if resp.status_code == 403:
+        print("\n--- 403 details ---")
+        print("URL:", resp.url)
+        print("Content-Type:", resp.headers.get("Content-Type"))
+        print("Server:", resp.headers.get("Server"))
+        print("CF-RAY:", resp.headers.get("CF-RAY"))
+        print("Body (first 400 chars):")
+        print(resp.text[:400])
+        print("--- end ---\n")
+
     resp.raise_for_status()
     return resp.json()
 
