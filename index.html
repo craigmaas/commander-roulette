@@ -1,0 +1,548 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Commander Roulette (Moxfield)</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+  :root {
+    --card-width: 180px;
+    --card-height: 260px;
+    --card-gap: 16px;
+    --spin-duration: 45000ms;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    font-family: system-ui, -apple-system, BlinkMacSystemFont,
+      "Segoe UI", sans-serif;
+    background: #000;
+    color: #f4f4f4;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 28px 16px 40px;
+  }
+
+  h1 {
+    margin: 0 0 6px;
+    font-size: 1.7rem;
+    text-align: center;
+    color: #6f89c7;
+  }
+
+  .subtitle {
+    margin-bottom: 24px;
+    font-size: 0.95rem;
+    text-align: center;
+    max-width: 620px;
+    color: #4b5563;
+  }
+
+  .controls {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  button {
+    background: #3b82f6;       /* flat blue */
+    color: white;
+    padding: 10px 24px;
+    font-size: 1rem;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 600;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.3);
+    }
+
+    button:hover {
+    background: #60a5fa;
+    }
+
+    button:active {
+    background: #2563eb;
+    }
+
+    button:disabled {
+    background: #94a3b8;
+    cursor: default;
+    }
+
+  .status {
+    min-height: 1.4em;
+    font-size: 0.9rem;
+    color: #4b5563;
+  }
+
+  /* Spinner frame */
+  .spinner-frame {
+    position: relative;
+    width: min(100%, 760px);
+    margin: 6px auto 24px;
+    padding: 16px 0;
+    border-radius: 24px;
+    background: #f9fafb;
+    box-shadow: 0 18px 40px rgba(15, 23, 42, 0.25);
+    overflow: hidden;
+    border: 1px solid #e5e7eb;
+  }
+
+  /* Center marker */
+  .center-marker {
+    position: absolute;
+    top: 8px;
+    bottom: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: calc(var(--card-width) + 14px);
+    border-radius: 18px;
+    pointer-events: none;
+    border: 2px dashed rgba(148, 163, 184, 0.9);
+    box-shadow: 0 0 0 1px rgba(15, 23, 42, 0.03);
+  }
+
+  .commander-card img.commander-image {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;   /* <-- fill the whole tile with the art crop or card */
+}
+
+  .center-marker::after {
+    content: "▼";
+    position: absolute;
+    top: -18px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 1rem;
+    text-shadow: 0 1px 3px rgba(15, 23, 42, 0.35);
+    color: #0f172a;
+    opacity: 0.9;
+  }
+
+  .spinner-viewport {
+    overflow: hidden;
+    padding-inline: 24px;
+  }
+
+  .spinner-strip {
+    display: flex;
+    gap: var(--card-gap);
+    will-change: transform;
+    transition: transform var(--spin-duration) cubic-bezier(0.08, 0.9, 0.04, 1);
+  }
+
+  .commander-card {
+    flex: 0 0 var(--card-width);
+    height: var(--card-height);
+    border-radius: 16px;
+    position: relative;
+    overflow: hidden;
+    background: #111; /* fallback if no image */
+    box-shadow: 0 4px 14px rgba(0,0,0,0.6);
+    transform: translateZ(0);
+    transition:
+        transform 0.18s ease,
+        box-shadow 0.18s ease,
+        border-color 0.15s ease,
+        opacity 0.15s ease;
+    border: 2px solid transparent;
+  }
+
+  .commander-card span.card-id {
+    font-size: 0.7rem;
+    color: #6b7280;
+    margin-bottom: 2px;
+  }
+
+  .commander-card .card-name {
+    font-weight: 600;
+    font-size: 0.9rem;
+    margin-bottom: 6px;
+    min-height: 2.4em;
+    color: #111827;
+  }
+
+  .commander-card .deck-count {
+    font-size: 0.8rem;
+    color: #4b5563;
+    margin-bottom: 6px;
+  }
+
+  .commander-card .deck-list-preview {
+    font-size: 0.78rem;
+    color: #4b5563;
+    line-height: 1.25;
+    max-height: 4.4em;
+    overflow: hidden;
+    white-space: pre-line;
+  }
+
+  /* Name overlay at bottom */
+.commander-card .card-overlay {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 6px 9px 8px;
+  background: linear-gradient(
+    to top,
+    rgba(0,0,0,0.85),
+    rgba(0,0,0,0.4),
+    rgba(0,0,0,0)
+  );
+  color: #f9fafb;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-shadow: 0 1px 3px rgba(0,0,0,0.8);
+}
+
+/* No extra text blocks any more */
+.commander-card span.card-id,
+.commander-card .deck-count,
+.commander-card .deck-list-preview {
+  display: none;
+}
+
+/* Hover & selected states */
+.commander-card:hover {
+  transform: translateY(-3px) scale(1.02);
+  box-shadow: 0 7px 22px rgba(0,0,0,0.7);
+}
+
+.commander-card.selected {
+  border-color: #3b82f6;
+  box-shadow: 0 0 0 1px rgba(0,0,0,0.9),
+              0 0 22px rgba(59,130,246,0.8);
+  transform: scale(1.04);
+}
+
+  /* Winner panel */
+  .winner-panel {
+    width: min(100%, 760px);
+    padding: 14px 18px 18px;
+    border-radius: 20px;
+    background: #f9fafb;
+    box-shadow: 0 14px 32px rgba(15, 23, 42, 0.2);
+    border: 1px solid #e5e7eb;
+  }
+
+  .winner-title {
+    font-size: 1rem;
+    font-weight: 600;
+    margin-bottom: 6px;
+    color: #0f172a;
+  }
+
+  .winner-body {
+    font-size: 0.9rem;
+    line-height: 1.4;
+    color: #111827;
+  }
+
+  .winner-body a {
+    color: #2563eb;
+    text-decoration: none;
+  }
+
+  .winner-body a:hover {
+    text-decoration: underline;
+    color: #1d4ed8;
+  }
+
+  .winner-empty {
+    opacity: 0.75;
+    font-size: 0.9rem;
+    color: #6b7280;
+  }
+
+  @media (max-width: 600px) {
+    :root {
+      --card-width: 180px;
+      --card-height: 260px;
+      --card-gap: 16px;
+    }
+    h1 {
+      font-size: 1.4rem;
+    }
+  }
+</style>
+</head>
+<body>
+  <h1>Commander Roulette</h1>
+  <div class="subtitle">
+    An inadequate subsitute for MTGTG.
+  </div>
+
+  <div class="controls">
+    <button id="spinButton">Spin</button>
+    <button id="reloadDataButton">Reload JSON</button>
+    <span class="status" id="status"></span>
+  </div>
+
+  <div class="spinner-frame" id="spinnerFrame">
+    <div class="center-marker"></div>
+    <div class="spinner-viewport">
+      <div class="spinner-strip" id="spinnerStrip">
+        <!-- Commander cards injected here -->
+      </div>
+    </div>
+  </div>
+
+  <div class="winner-panel">
+    <div class="winner-title">Result</div>
+    <div class="winner-body" id="winnerBody">
+      <div class="winner-empty">
+        Press “Spin” to pick a random commander and deck.
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const JSON_URL = "commander_decks.json";
+    const spinButton = document.getElementById("spinButton");
+    const reloadButton = document.getElementById("reloadDataButton");
+    const statusEl = document.getElementById("status");
+    const spinnerStrip = document.getElementById("spinnerStrip");
+    const spinnerFrame = document.getElementById("spinnerFrame");
+    const winnerBody = document.getElementById("winnerBody");
+    const LOOP_BUFFER = 12; // enough to cover left/right viewport with cards
+    let renderIndexToRealIndex = [];
+    let currentRenderIndex = 0;
+
+    let commandersArray = [];
+    let isSpinning = false;
+    let currentOffset = 0; // px
+
+    async function loadData() {
+      statusEl.textContent = "Loading commander_decks.json…";
+      try {
+        const resp = await fetch(JSON_URL + "?_=" + Date.now());
+        if (!resp.ok) throw new Error("HTTP " + resp.status);
+        const data = await resp.json();
+
+        const commandersObj = data.commanders || {};
+        commandersArray = Object.values(commandersObj)
+          .filter(c => Array.isArray(c.decks) && c.decks.length > 0);
+
+        if (!commandersArray.length) {
+          statusEl.textContent = "No commanders with decks found in JSON.";
+          spinnerStrip.innerHTML = "";
+          return;
+        }
+
+        buildStrip();
+        statusEl.textContent = `Loaded ${commandersArray.length} commanders.`;
+      } catch (err) {
+        console.error(err);
+        statusEl.textContent = "Error loading JSON (check console).";
+      }
+    }
+
+    function computeOffsetForRenderIndex(targetRenderIndex) {
+      const cards = spinnerStrip.querySelectorAll(".commander-card");
+      if (!cards.length) return currentOffset;
+
+      const card = cards[targetRenderIndex];
+      if (!card) return currentOffset;
+
+      const cardRect = card.getBoundingClientRect();
+      const cardCenter = cardRect.left + cardRect.width / 2;
+
+      const frameRect = spinnerFrame.getBoundingClientRect();
+      const markerCenter = frameRect.left + frameRect.width / 2;
+
+      const delta = markerCenter - cardCenter;
+      return currentOffset + delta;
+    }
+
+    function buildStrip() {
+      spinnerStrip.innerHTML = "";
+      renderIndexToRealIndex = [];
+
+      const len = commandersArray.length;
+      if (!len) return;
+
+      const n = Math.min(LOOP_BUFFER, len); // safety for tiny lists
+
+      // Build: [last N] + [all] + [first N]
+      const renderList = [];
+
+      // last N
+      for (let i = len - n; i < len; i++) {
+        renderList.push({ cmd: commandersArray[i], realIndex: i });
+      }
+      // all
+      for (let i = 0; i < len; i++) {
+        renderList.push({ cmd: commandersArray[i], realIndex: i });
+      }
+      // first N
+      for (let i = 0; i < n; i++) {
+        renderList.push({ cmd: commandersArray[i], realIndex: i });
+      }
+
+      renderList.forEach(({ cmd, realIndex }, renderIndex) => {
+        renderIndexToRealIndex[renderIndex] = realIndex;
+
+        const card = document.createElement("div");
+        card.className = "commander-card";
+        card.dataset.renderIndex = String(renderIndex);
+        card.dataset.realIndex = String(realIndex);
+
+        if (cmd.image) {
+          const img = document.createElement("img");
+          img.src = cmd.image;
+          img.alt = cmd.name || "Commander";
+          img.className = "commander-image";
+          card.appendChild(img);
+        }
+
+        const overlay = document.createElement("div");
+        overlay.className = "card-overlay";
+        overlay.textContent = cmd.name || `Commander ${cmd.mainCardId || realIndex + 1}`;
+        card.appendChild(overlay);
+
+        spinnerStrip.appendChild(card);
+      });
+
+      // Pick a random starting REAL index, but bias away from edges so it looks "continuous"
+      let startRealIndex = Math.floor(Math.random() * len);
+      if (len > n * 2) {
+        const min = n;
+        const max = len - n - 1;
+        startRealIndex = min + Math.floor(Math.random() * (max - min + 1));
+      }
+
+      // Center that commander in the MIDDLE section (the "all" part),
+      // which starts at offset n in renderList.
+      currentRenderIndex = n + startRealIndex;
+
+      currentOffset = computeOffsetForRenderIndex(currentRenderIndex);
+
+      spinnerStrip.style.transition = "none";
+      spinnerStrip.style.transform = `translateX(${currentOffset}px)`;
+      void spinnerStrip.offsetWidth;
+      spinnerStrip.style.transition = "";
+    }
+
+    function computeOffsetForIndex(targetIndex) {
+        const cards = spinnerStrip.querySelectorAll(".commander-card");
+        if (!cards.length) return currentOffset;
+
+        const card = cards[targetIndex];
+        if (!card) return currentOffset;
+
+        // Where is the card center on screen *right now*?
+        const cardRect = card.getBoundingClientRect();
+        const cardCenter = cardRect.left + cardRect.width / 2;
+
+        // Where is the marker center on screen?
+        const frameRect = spinnerFrame.getBoundingClientRect();
+        const markerCenter = frameRect.left + frameRect.width / 2;
+
+        // How far do we need to move the strip so those centers coincide?
+        const delta = markerCenter - cardCenter;
+
+        // Our transforms are all relative to currentOffset
+        return currentOffset + delta;
+    }
+
+    function clearSelection() {
+      [...spinnerStrip.querySelectorAll(".commander-card.selected")]
+        .forEach(el => el.classList.remove("selected"));
+    }
+
+    function spin() {
+      if (isSpinning || commandersArray.length === 0) return;
+
+      isSpinning = true;
+      spinButton.disabled = true;
+      statusEl.textContent = "Spinning…";
+
+      const len = commandersArray.length;
+      const n = Math.min(LOOP_BUFFER, len);
+
+      const targetRealIndex = Math.floor(Math.random() * len);
+      const targetRenderIndex = n + targetRealIndex; // middle section
+
+      const finalOffset = computeOffsetForRenderIndex(targetRenderIndex);
+
+      spinnerStrip.style.transition =
+        `transform var(--spin-duration) cubic-bezier(0.02, 0.9, 0.1, 1)`;
+      spinnerStrip.style.transform = `translateX(${finalOffset}px)`;
+
+      currentOffset = finalOffset;
+      currentRenderIndex = targetRenderIndex;
+
+      clearSelection();
+
+      const duration = parseFloat(
+        getComputedStyle(document.documentElement).getPropertyValue("--spin-duration")
+      );
+      const timeoutMs = isNaN(duration) ? 4800 : duration;
+
+      window.setTimeout(() => {
+        isSpinning = false;
+        spinButton.disabled = false;
+        statusEl.textContent = "";
+
+        const cards = spinnerStrip.querySelectorAll(".commander-card");
+        const winningCard = cards[targetRenderIndex];
+        if (winningCard) winningCard.classList.add("selected");
+
+        const winningCommander = commandersArray[targetRealIndex];
+        showWinner(winningCommander);
+      }, timeoutMs + 80);
+    }
+
+    function showWinner(commander) {
+      const deckList = commander.decks || [];
+      if (!deckList.length) {
+        winnerBody.innerHTML = `
+          <div class="winner-empty">
+            Selected commander has no decks (JSON may be stale).
+          </div>`;
+        return;
+      }
+
+      const deck =
+        deckList[Math.floor(Math.random() * deckList.length)] || deckList[0];
+
+      const commanderLabel = commander.name ||
+        `Commander ${commander.mainCardId || ""}`.trim();
+
+      const updated = deck.lastUpdatedAtUtc
+        ? new Date(deck.lastUpdatedAtUtc).toLocaleString()
+        : "unknown";
+
+      winnerBody.innerHTML = `
+        <div><strong>${commanderLabel}</strong></div>
+        <div style="margin: 4px 0 2px;">
+          Deck: <a href="${deck.publicUrl}" target="_blank" rel="noopener">
+            ${deck.name || "(untitled deck)"}
+          </a>
+        </div>
+        <div style="font-size: 0.8rem; opacity: 0.75;">
+          Last updated: ${updated}
+        </div>
+      `;
+    }
+
+    spinButton.addEventListener("click", spin);
+    reloadButton.addEventListener("click", loadData);
+
+    // Kick off initial load
+    loadData();
+  </script>
+</body>
+</html>
